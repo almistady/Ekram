@@ -118,7 +118,7 @@
         <summary>⚙ نصوص الصورة (اختياري)</summary>
         <label>العنوان</label><input id="title">
         <label>الآية أعلى الصورة</label><input id="top">
-        <label>الدعاء</label><input id="dua">
+        <label>الدعاء</label><textarea id="dua" style="min-height:120px"></textarea>
         <label>السطر الأخير</label><input id="footer">
       </details>
     </section>
@@ -208,8 +208,18 @@ function layout(){
     y += 34; blocks.push({type:"card", y, h, m, ppl}); y += h;
   });
   if (!ms.length){ y += 40; blocks.push({type:"empty", y}); y += 120; }
-  const duaY = y + 60;
-  return {blocks, duaY, H: duaY + 75*2 + 70 + 60};
+  const duaLines = S.dua.trim() ? wrap(S.dua.trim(), 42, FT, W - 128 - 80) : [];
+  const duaY = y + 50, duaH = duaLines.length ? 44 + duaLines.length*70 + 30 : 0;
+  const footY = duaY + duaH + 50;
+  return {blocks, duaY, duaH, duaLines, footY, H: footY + 40 + 60};
+}
+// split long text into lines that fit the width, keeping the font large
+function wrap(text, size, fam, maxW){
+  font(size, fam); const words = text.split(/\s+/), lines = []; let cur = "";
+  words.forEach(w => { const t = cur ? cur + " " + w : w; if (ctx.measureText(t).width > maxW && cur){ lines.push(cur); cur = w; } else cur = t; });
+  if (cur) lines.push(cur);
+  if (lines.length > 1 && lines[lines.length-1].split(" ").length < 2){ const prev = lines[lines.length-2].split(" "); lines[lines.length-1] = prev.pop() + " " + lines[lines.length-1]; lines[lines.length-2] = prev.join(" "); }
+  return lines;
 }
 
 function draw(){
@@ -278,13 +288,12 @@ function draw(){
       }
     }
   });
-  // dua (two lines)
-  const words = S.dua.trim().split(/\s+/); let l1 = S.dua.trim(), l2 = "";
-  font(50,FT);
-  if (ctx.measureText(l1).width > CW - 40 || words.length > 4){ const h = Math.round(words.length/2 + 0.5); l1 = words.slice(0,h).join(" "); l2 = words.slice(h).join(" "); }
-  fit(l1,50,FT,CW); txt(l1, W/2, L.duaY+36, "center", t.gold);
-  if (l2){ fit(l2,50,FT,CW); txt(l2, W/2, L.duaY+36+75, "center", t.gold); }
-  font(28,FB); txt(S.footer, W/2, L.duaY + 75*2 + 40, "center", t.sub);
+  // dua box: wrapped over several lines at a large, clear size
+  if (L.duaH){
+    rr(X1, L.duaY, CW, L.duaH, 24); ctx.fillStyle = "rgba(214,182,110,0.08)"; ctx.fill(); ctx.strokeStyle = t.gold; ctx.lineWidth = 2; ctx.stroke();
+    L.duaLines.forEach((ln, i) => { font(42, FT); txt(ln, W/2, L.duaY + 44 + 30 + i*70, "center", t.gold); });
+  }
+  font(28,FB); txt(S.footer, W/2, L.footY + 20, "center", t.sub);
 }
 
 
@@ -293,12 +302,12 @@ const SW = THEMES.dark.c;
 const DEFAULTS = () => ({
   day:"", hijri:"", greg:"",
   title:"خدمة الجنائز", top:"إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ",
-  dua:"اللهم اغفر لنا ولهم ولوالدينا والمسلمين", footer:"سنرحل ويبقى الأثر · خدمة جنائز الشرقية",
+  dua:"اللهم اغفر له وارحمه وعافه واعف عنه وأكرم نزله ووسع مدخله واغسله بالماء والثلج والبرد ونقه من الخطايا كما نقيت الثوب الأبيض من الدنس وأبدله دارا خيرا من داره وأهلا خيرا من أهله وزوجا خيرا من زوجه وأدخله الجنة وأعذه من عذاب القبر ومن عذاب النار", footer:"سنرحل ويبقى الأثر · خدمة جنائز الشرقية",
   mosques:[newMosque()]
 });
 function newMosque(prev){ return {name:"", city:prev?prev.city:"الدمام", color:prev?prev.color:"gold", cem:"", prayer:prev?prev.prayer:defaultPrayer(), people:[{n:"",a:""}]}; }
 let S = DEFAULTS();
-try { const sv = JSON.parse(localStorage.getItem("janaez_v2")||"null"); if (sv && sv.mosques) S = Object.assign(DEFAULTS(), sv); } catch(e){}
+try { const sv = JSON.parse(localStorage.getItem("janaez_v2")||"null"); if (sv && sv.mosques){ S = Object.assign(DEFAULTS(), sv); if (S.dua === "اللهم اغفر لنا ولهم ولوالدينا والمسلمين") S.dua = DEFAULTS().dua; } } catch(e){}
 function save(){ try{ localStorage.setItem("janaez_v2", JSON.stringify(S)); }catch(e){} }
 
 function setToday(){
