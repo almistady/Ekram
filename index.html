@@ -115,10 +115,12 @@
 
     <section class="panel">
       <details class="more">
-        <summary>⚙ نصوص الصورة (اختياري)</summary>
+        <summary>⚙ نصوص الصورة والروابط (اختياري)</summary>
         <label>العنوان</label><input id="title">
         <label>الآية أعلى الصورة</label><input id="top">
-        <label>الدعاء</label><input id="dua">
+        <label>الدعاء</label><textarea id="dua" style="min-height:120px"></textarea>
+        <label>رابط قناة الواتساب</label><input id="wa" dir="ltr">
+        <label>رابط التيليجرام</label><input id="tg" dir="ltr">
         <label>السطر الأخير</label><input id="footer">
       </details>
     </section>
@@ -127,6 +129,7 @@
   <section class="panel prev" id="prevPanel">
     <div class="step"><i>٣</i>الصورة النهائية</div>
     <canvas id="cv"></canvas>
+      <div class="btns"><button class="ghost" id="copyLinks">📋 نسخ الروابط لإرسالها مع الصورة</button></div>
   </section>
 </main>
 
@@ -208,8 +211,30 @@ function layout(){
     y += 34; blocks.push({type:"card", y, h, m, ppl}); y += h;
   });
   if (!ms.length){ y += 40; blocks.push({type:"empty", y}); y += 120; }
-  const duaY = y + 60;
-  return {blocks, duaY, H: duaY + 75*2 + 70 + 60};
+  // dua box + links box + footer
+  const CW2 = W - 128 - 80;
+  const duaLines = S.dua.trim() ? wrap(S.dua.trim(), 40, FT, CW2) : [];
+  const duaY = y + 50, duaH = duaLines.length ? 40 + duaLines.length*66 + 34 : 0;
+  const links = linkRows();
+  const linkY = duaY + duaH + (duaH ? 30 : 0), useQR = links.length && links.every(l => l.qr),
+        linkH = !links.length ? 0 : useQR ? 30 + 56 + 250 + 16 + 50 + 30 : 30 + 50 + links.length*78 + 20;
+  const footY = linkY + linkH + 50;
+  return {blocks, duaY, duaH, duaLines, links, useQR, linkY, linkH, footY, H: footY + 40 + 60};
+}
+const QR = {"wa": {"url": "https://www.whatsapp.com/channel/0029Va7VG8S5a23vK3f6D62m", "bits": ["111111100010100010111101001111111", "100000100101000101000110001000001", "101110101011001010111111001011101", "101110101110100000011010001011101", "101110101010111110110001101011101", "100000101001111001100100001000001", "111111101010101010101010101111111", "000000001000100010011101100000000", "101111100000111001000010001111100", "101011000101010010110101001101111", "101100100100011110000100100010100", "000101010100110100100111010011111", "000111100010001111100001000111011", "010110001101010101011110011000111", "110110111110011111001100111110110", "100111010101100100010110111000100", "011110100000011101001011110111001", "010100010010010010111111111101101", "110011110110111101000000010110100", "011111000001100100100101011111100", "011010100000011001101000010001011", "110100000010111111010111110000101", "100001111110110000001110010000110", "101001010000001010010101011110110", "110111101000010001111010111111001", "000000001100011010111111100010101", "111111100000100111101001101010110", "100000101010010000100111100011110", "101110101101111101000010111111010", "101110101001011101101111010010111", "101110101011101111000001111100000", "100000100110000110011110110010100", "111111101110111001000011101101010"]}, "tg": {"url": "https://t.me/+qDWAyBRb2Kc1N2M0", "bits": ["11111110101100011100101111111", "10000010001011101100001000001", "10111010111010111110101011101", "10111010010110100010001011101", "10111010011101110010001011101", "10000010101000010100001000001", "11111110101010101010101111111", "00000000011000111011000000000", "10100011011111100001000100101", "01000100000101100000101000011", "10011011101110010011100011101", "10011000001001000011011101000", "10000011001101011011111100001", "01110001011110001010101100011", "11101110011101101111010010001", "01010001000110111010011110000", "11010111010011100100001100001", "00110100101001100101111100111", "11101010111000010001011101001", "00110000111101000000010110000", "11010110101011011011111111010", "00000000110000001010100011101", "11111110100111101011101010001", "10000010000110111001100010001", "10111010010001101101111111000", "10111010010001100101110011110", "10111010100110111100111110011", "10000010011101000011010001000", "11111110100101010010111010001"]}};
+function linkRows(){
+  const r = [];
+  if ((S.wa||"").trim()) r.push({label:"قناة الواتساب", url:S.wa.trim(), col:"#7fc79a", qr: QR.wa.url === S.wa.trim() ? QR.wa.bits : null});
+  if ((S.tg||"").trim()) r.push({label:"التيليجرام", url:S.tg.trim(), col:"#7fb3d5", qr: QR.tg.url === S.tg.trim() ? QR.tg.bits : null});
+  return r;
+}
+function wrap(text, size, fam, maxW){
+  font(size, fam); const words = text.split(/\s+/), lines = []; let cur = "";
+  words.forEach(w => { const t = cur ? cur + " " + w : w; if (ctx.measureText(t).width > maxW && cur){ lines.push(cur); cur = w; } else cur = t; });
+  if (cur) lines.push(cur);
+  // balance the last line: avoid a single orphan word
+  if (lines.length > 1 && lines[lines.length-1].split(" ").length < 2){ const prev = lines[lines.length-2].split(" "); lines[lines.length-1] = prev.pop() + " " + lines[lines.length-1]; lines[lines.length-2] = prev.join(" "); }
+  return lines;
 }
 
 function draw(){
@@ -278,13 +303,45 @@ function draw(){
       }
     }
   });
-  // dua (two lines)
-  const words = S.dua.trim().split(/\s+/); let l1 = S.dua.trim(), l2 = "";
-  font(50,FT);
-  if (ctx.measureText(l1).width > CW - 40 || words.length > 4){ const h = Math.round(words.length/2 + 0.5); l1 = words.slice(0,h).join(" "); l2 = words.slice(h).join(" "); }
-  fit(l1,50,FT,CW); txt(l1, W/2, L.duaY+36, "center", t.gold);
-  if (l2){ fit(l2,50,FT,CW); txt(l2, W/2, L.duaY+36+75, "center", t.gold); }
-  font(28,FB); txt(S.footer, W/2, L.duaY + 75*2 + 40, "center", t.sub);
+  // dua box
+  if (L.duaH){
+    rr(X1, L.duaY, CW, L.duaH, 24); ctx.fillStyle = "rgba(214,182,110,0.08)"; ctx.fill(); ctx.strokeStyle = t.gold; ctx.lineWidth = 2; ctx.stroke();
+    L.duaLines.forEach((ln, i) => { font(40, FT); txt(ln, W/2, L.duaY + 40 + 30 + i*66, "center", t.gold); });
+  }
+  // links box
+  if (L.linkH && L.useQR){
+    const by = L.linkY;
+    rr(X1, by, CW, L.linkH, 24); ctx.fillStyle = t.card; ctx.fill(); ctx.strokeStyle = t.cardb; ctx.lineWidth = 2; ctx.stroke();
+    font(31, FB); txt("امسح الرمز بكاميرا الجوال لمتابعة خدمة جنائز الشرقية", W/2, by + 30 + 22, "center", t.text);
+    const n = L.links.length, colW = CW / n, Q = 250;
+    L.links.forEach((lk, i) => {
+      const cx = X2 - colW*(i + 0.5), qy = by + 30 + 56;
+      rr(cx - Q/2, qy, Q, Q, 18); ctx.fillStyle = "#ffffff"; ctx.fill();
+      const N = lk.qr.length, mod = Math.floor((Q - 36) / N), off = (Q - mod*N) / 2;
+      ctx.fillStyle = "#0f2a26";
+      lk.qr.forEach((row, yy) => { for (let xx = 0; xx < N; xx++) if (row[xx] === "1") ctx.fillRect(cx - Q/2 + off + xx*mod, qy + off + yy*mod, mod, mod); });
+      font(30, FB); const lw = ctx.measureText(lk.label).width + 48;
+      rr(cx - lw/2, qy + Q + 16, lw, 50, 25); ctx.fillStyle = lk.col; ctx.fill();
+      txt(lk.label, cx, qy + Q + 16 + 27, "center", t.num);
+    });
+  } else if (L.linkH){
+    const by = L.linkY;
+    rr(X1, by, CW, L.linkH, 24); ctx.fillStyle = t.card; ctx.fill(); ctx.strokeStyle = t.cardb; ctx.lineWidth = 2; ctx.stroke();
+    font(32, FB); txt("تابعوا خدمة جنائز الشرقية", W/2, by + 30 + 22, "center", t.text);
+    L.links.forEach((lk, i) => {
+      const ry = by + 30 + 50 + i*78 + 8;
+      rr(X1+24, ry, CW-48, 62, 14); ctx.fillStyle = t.row; ctx.fill();
+      font(28, FB); const lw = ctx.measureText(lk.label).width + 40;
+      rr(X2-24-12-lw, ry+9, lw, 44, 22); ctx.fillStyle = lk.col; ctx.fill();
+      txt(lk.label, X2-24-12-lw/2, ry+33, "center", t.num);
+      const u = lk.url.replace(/^https?:\/\//, "").replace(/^www\./, "");
+      ctx.save(); ctx.direction = "ltr";
+      const fs = fit(u, 27, '"DejaVu Sans Mono","Courier New",monospace', CW - 48 - lw - 60, 16);
+      font(fs, '"DejaVu Sans Mono","Courier New",monospace', false); txt(u, X1+24+20, ry+33, "left", t.text);
+      ctx.restore();
+    });
+  }
+  font(28,FB); txt(S.footer, W/2, L.footY + 20, "center", t.sub);
 }
 
 
@@ -293,12 +350,14 @@ const SW = THEMES.dark.c;
 const DEFAULTS = () => ({
   day:"", hijri:"", greg:"",
   title:"خدمة الجنائز", top:"إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ",
-  dua:"اللهم اغفر لنا ولهم ولوالدينا والمسلمين", footer:"سنرحل ويبقى الأثر · خدمة جنائز الشرقية",
+  dua:"اللهم اغفر له وارحمه وعافه واعف عنه وأكرم نزله ووسع مدخله واغسله بالماء والثلج والبرد ونقه من الخطايا كما نقيت الثوب الأبيض من الدنس وأبدله دارا خيرا من داره وأهلا خيرا من أهله وزوجا خيرا من زوجه وأدخله الجنة وأعذه من عذاب القبر ومن عذاب النار",
+  wa:"https://www.whatsapp.com/channel/0029Va7VG8S5a23vK3f6D62m", tg:"https://t.me/+qDWAyBRb2Kc1N2M0",
+  footer:"سنرحل ويبقى الأثر · خدمة جنائز الشرقية",
   mosques:[newMosque()]
 });
 function newMosque(prev){ return {name:"", city:prev?prev.city:"الدمام", color:prev?prev.color:"gold", cem:"", prayer:prev?prev.prayer:defaultPrayer(), people:[{n:"",a:""}]}; }
 let S = DEFAULTS();
-try { const sv = JSON.parse(localStorage.getItem("janaez_v2")||"null"); if (sv && sv.mosques) S = Object.assign(DEFAULTS(), sv); } catch(e){}
+try { const sv = JSON.parse(localStorage.getItem("janaez_v2")||"null"); if (sv && sv.mosques){ S = Object.assign(DEFAULTS(), sv); if (S.dua === "اللهم اغفر لنا ولهم ولوالدينا والمسلمين" || S.dua === "اللهم اغفر لهم وارحمهم وعافهم واعف عنهم، وأكرم نزلهم، ووسع مدخلهم، واغسلهم بالماء والثلج والبرد، ونقهم من الخطايا كما نقيت الثوب الأبيض من الدنس، وأبدلهم دارًا خيرًا من دارهم، وأهلًا خيرًا من أهلهم، وأزواجًا خيرًا من أزواجهم، وأدخلهم الجنة، وأعذهم من عذاب القبر ومن عذاب النار") S.dua = DEFAULTS().dua; } } catch(e){}
 function save(){ try{ localStorage.setItem("janaez_v2", JSON.stringify(S)); }catch(e){} }
 
 function setToday(){
@@ -316,7 +375,7 @@ if (!S.hijri) setToday();
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove("show"), 2200); }
 
 /* ---------- simple fields ---------- */
-const simple = ["day","hijri","greg","title","top","dua","footer"];
+const simple = ["day","hijri","greg","title","top","dua","wa","tg","footer"];
 function fillSimple(){ simple.forEach(k => $(k).value = S[k] ?? ""); }
 simple.forEach(k => $(k).addEventListener("input", e => { S[k] = e.target.value; changed(); }));
 
@@ -427,7 +486,7 @@ $("addM").onclick = () => {
 $("todayBtn").onclick = () => { setToday(); fillSimple(); changed(); toast("تم وضع تاريخ اليوم"); };
 $("newBtn").onclick = () => {
   if (!confirm("مسح كل الأسماء والبدء بقائمة جديدة؟")) return;
-  const keep = {title:S.title, top:S.top, dua:S.dua, footer:S.footer};
+  const keep = {title:S.title, top:S.top, dua:S.dua, wa:S.wa, tg:S.tg, footer:S.footer};
   S = Object.assign(DEFAULTS(), keep); setToday(); fillSimple(); renderMosques(); changed();
 };
 
@@ -464,10 +523,21 @@ $("share").onclick = () => {
   if (!FILE){ toast(building ? "لحظة، جاري تجهيز الصورة…" : "جاري التجهيز، اضغط مرة ثانية"); if (!building) render(); return; }
   let ok = false; try { ok = !!(navigator.canShare && navigator.canShare({files:[FILE]})); } catch(e){}
   if (ok){
-    navigator.share({files:[FILE]}).catch(e => { if (e && e.name !== "AbortError") openSave("تعذرت المشاركة المباشرة، احفظ الصورة ثم أرسلها من الواتساب."); });
+    navigator.share({files:[FILE], text: linksText()}).catch(e => { if (e && e.name !== "AbortError") openSave("تعذرت المشاركة المباشرة، احفظ الصورة ثم أرسلها من الواتساب."); });
   } else {
     openSave("المتصفح الحالي لا يدعم المشاركة المباشرة. احفظ الصورة ثم أرسلها من الواتساب.");
   }
+};
+function linksText(){
+  const r = [];
+  if ((S.wa||"").trim()) r.push("متابعة قناة خدمة جنائز الشرقية على واتساب:\n" + S.wa.trim());
+  if ((S.tg||"").trim()) r.push("الجنائز على التيليجرام:\n" + S.tg.trim());
+  return r.join("\n\n");
+}
+$("copyLinks").onclick = async () => {
+  const t = linksText(); if (!t) return toast("لا توجد روابط");
+  try { await navigator.clipboard.writeText(t); toast("تم نسخ الروابط"); }
+  catch(e){ const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); toast("تم نسخ الروابط"); }catch(_){ toast("تعذر النسخ"); } ta.remove(); }
 };
 $("seeBtn").onclick = () => $("prevPanel").scrollIntoView({behavior:"smooth"});
 
