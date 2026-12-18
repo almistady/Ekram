@@ -74,7 +74,7 @@
   .imgno{color:var(--gold);font-weight:700;margin:12px 0 6px}
   /* bottom bar */
   .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,253,248,.97);border-top:1px solid var(--line);display:flex;gap:8px;justify-content:center;z-index:9;backdrop-filter:blur(6px)}
-  .bar button{flex:1;max-width:260px;padding:15px 10px;font-size:20px}
+  .bar button{flex:1;max-width:260px;padding:15px 6px;font-size:19px;white-space:nowrap}
   .wa{background:#25d366;color:#06301a}
   .toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--gold);color:#fff;padding:10px 18px;border-radius:30px;font-weight:700;opacity:0;transition:.3s;pointer-events:none;z-index:10;white-space:nowrap}
   .toast.show{opacity:1}
@@ -121,7 +121,6 @@
         <summary>⚙ نصوص الصورة (اختياري)</summary>
         <label>العنوان</label><input id="title">
         <label>الآية أعلى الصورة</label><input id="top">
-        <label>الدعاء</label><textarea id="dua" style="min-height:120px"></textarea>
         <label>السطر الأخير</label><input id="footer">
         <label>الجهة (السطر الأول)</label><input id="org1">
         <label>الجهة (السطر الثاني)</label><input id="org2">
@@ -140,6 +139,18 @@
   <button class="ghost" id="seeBtn">👁 معاينة</button>
   <button class="wa" id="share">مشاركة</button>
   <button id="dl">⬇ تحميل</button>
+  <button class="ghost" id="txtBtn">📝 نص</button>
+</div>
+<div class="save" id="txtBox">
+  <div class="sbox">
+    <div class="shead"><b>نص الرسالة للواتساب</b><button class="ghost" id="txtClose">✕ إغلاق</button></div>
+    <div class="howto">انسخ النص والصقه في الواتساب، أو اضغط «فتح في الواتساب» ليفتح جاهزًا للإرسال.</div>
+    <textarea id="txtOut" readonly style="min-height:340px;font-size:17px;line-height:1.8"></textarea>
+    <div class="btns">
+      <button id="txtCopy">📋 نسخ النص</button>
+      <button class="wa" id="txtWa">فتح في الواتساب</button>
+    </div>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 <div class="save" id="saveBox">
@@ -213,7 +224,7 @@ function headEnd(){ return 56 + headerH() + 30 + 40 + 78; }
 // so the text keeps its full size instead of one very tall picture.
 function paginate(){
   const ms = S.mosques.filter(m => m.name.trim() || m.people.some(p=>p.n.trim()));
-  const LIMIT = MAXH - 150;
+  const LIMIT = Infinity;   // one image, however long the list (as requested)
   const pages = [[]]; let y = headEnd(), lastPr = null;
   ms.forEach(m => {
     const pr = (m.prayer||"").trim(), ppl = m.people.filter(p=>p.n.trim()), hasCem = !!m.cem.trim();
@@ -251,7 +262,7 @@ function layout(items, isLast, multi){
     y += 34; blocks.push({type:"card", y, h, it}); y += h;
   });
   if (!items.length){ y += 40; blocks.push({type:"empty", y}); y += 120; }
-  const duaLines = isLast && S.dua.trim() ? wrap(S.dua.trim(), 48, FT, W - 128 - 70) : [];
+  const duaLines = [];   // dua removed from the design
   const duaY = y + 50, duaH = duaLines.length ? 44 + duaLines.length*80 + 30 : 0;
   const pageY = duaY + duaH + (duaH ? 40 : 10);
   const footY = pageY + (multi ? 76 : 0);
@@ -405,7 +416,7 @@ if (!S.hijri) setToday();
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove("show"), 2200); }
 
 /* ---------- simple fields ---------- */
-const simple = ["day","hijri","greg","title","top","dua","footer","org1","org2"];
+const simple = ["day","hijri","greg","title","top","footer","org1","org2"];
 function fillSimple(){ simple.forEach(k => $(k).value = S[k] ?? ""); }
 simple.forEach(k => $(k).addEventListener("input", e => { S[k] = e.target.value; changed(); }));
 
@@ -574,6 +585,49 @@ $("share").onclick = () => {
   }
 };
 $("seeBtn").onclick = () => $("prevPanel").scrollIntoView({behavior:"smooth"});
+
+
+/* ---------- WhatsApp text message ---------- */
+const DOT = { gold:"🟡", blue:"🔵", red:"🔴", green:"🟢", purple:"🟣", orange:"🟠" };
+function waText(){
+  const L = [];
+  const b = t => t ? "*" + t + "*" : "";
+  L.push(b(S.title.trim() || "خدمة الجنائز"));
+  if ((S.org1||"").trim()) L.push(S.org1.trim());
+  if ((S.org2||"").trim()) L.push(S.org2.trim());
+  L.push("");
+  if (S.day.trim() || S.hijri.trim()) L.push([S.day.trim(), S.hijri.trim()].filter(Boolean).join("   "));
+  if (S.greg.trim()) L.push(S.greg.trim());
+  let lastPr = null;
+  S.mosques.filter(m => m.name.trim() || m.people.some(p => p.n.trim())).forEach(m => {
+    const pr = (m.prayer||"").trim();
+    if (pr && pr !== lastPr){ L.push(""); L.push(b("( " + pr + " )")); lastPr = pr; }
+    const d = DOT[m.color] || "🟡";
+    L.push(d + " " + b(m.name.trim() + (m.city.trim() ? " - " + m.city.trim() : "")) + " " + d);
+    m.people.filter(p => p.n.trim()).forEach((p, i) => {
+      const a = ageText(p.a);
+      L.push(toAr(i+1) + "- " + p.n.trim() + (a ? " (" + a + ")" : ""));
+    });
+    if (m.cem.trim()) L.push("مكان الدفن: " + m.cem.trim());
+    L.push("٠٠٠٠");
+  });
+  if (L[L.length-1] === "٠٠٠٠") L.pop();
+  if ((S.footer||"").trim()){ L.push(""); L.push(S.footer.trim()); }
+  return L.join("\n");
+}
+function closeTxt(){ $("txtBox").classList.remove("show"); document.body.style.overflow = ""; }
+$("txtBtn").onclick = () => {
+  if (!hasData()) return toast("أضف اسمًا واحدًا على الأقل");
+  $("txtOut").value = waText(); $("txtBox").classList.add("show"); document.body.style.overflow = "hidden";
+};
+$("txtClose").onclick = closeTxt;
+$("txtBox").addEventListener("click", e => { if (e.target.id === "txtBox") closeTxt(); });
+$("txtCopy").onclick = async () => {
+  const t = $("txtOut").value;
+  try { await navigator.clipboard.writeText(t); toast("تم نسخ النص"); }
+  catch(e){ const ta = $("txtOut"); ta.removeAttribute("readonly"); ta.select(); try { document.execCommand("copy"); toast("تم نسخ النص"); } catch(_){ toast("حدد النص وانسخه يدويًا"); } ta.setAttribute("readonly",""); }
+};
+$("txtWa").onclick = () => { location.href = "https://wa.me/?text=" + encodeURIComponent($("txtOut").value); };
 
 /* ---------- init ---------- */
 fillSimple(); renderMosques(); render();
