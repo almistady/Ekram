@@ -63,6 +63,7 @@
   .tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 18px;padding-bottom:6px}
   .seg{display:flex;gap:6px;flex:1;min-width:200px}
   .seg button{flex:1;background:var(--field);color:var(--sub);border:1px solid var(--line);padding:8px 4px;font-size:17px}
+  .tags input{flex:1;min-width:200px;width:auto}
   .seg button.on{background:var(--gold);color:#fff;border-color:var(--gold)}
   .p .n{color:var(--c);font-weight:700;text-align:center}
   .p input{height:52px}
@@ -206,10 +207,16 @@ function ageText(a){
 }
 
 
+function natText(p){
+  const f = p.g === "f";
+  if (p.s === "sa") return f ? "سعودية" : "سعودي";
+  if (p.s === "ns") return f ? "غير سعودية" : "غير سعودي";
+  return (p.s || "").trim();
+}
 function tagList(p){
   const f = p.g === "f";
   return [p.g ? (f ? "أنثى" : "ذكر") : "",
-          p.s === "sa" ? (f ? "سعودية" : "سعودي") : p.s === "ns" ? (f ? "غير سعودية" : "غير سعودي") : ""].filter(Boolean);
+          natText(p)].filter(Boolean);
 }
 
 /* ---------- canvas drawing ---------- */
@@ -504,8 +511,11 @@ function renderMosques(openIdx){
           <button type="button" class="x" title="حذف">✕</button>
           <div class="tags">
             <div class="seg"><button type="button" data-k="g" data-v="m">ذكر</button><button type="button" data-k="g" data-v="f">أنثى</button></div>
-            <div class="seg"><button type="button" data-k="s" data-v="sa">سعودي</button><button type="button" data-k="s" data-v="ns">غير سعودي</button></div>
+            <input data-nat placeholder="الجنسية" enterkeyhint="done">
           </div>`;
+        const nat = r.querySelector("[data-nat]");
+        nat.value = natText(p);
+        nat.addEventListener("input", () => { p.s = nat.value; changed(); });
         const tb = r.querySelectorAll("[data-k]");
         const mark = () => tb.forEach(b => b.classList.toggle("on", p[b.dataset.k] === b.dataset.v));
         tb.forEach(b => b.onclick = () => { p[b.dataset.k] = p[b.dataset.k] === b.dataset.v ? "" : b.dataset.v; mark(); changed(); });
