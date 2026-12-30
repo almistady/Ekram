@@ -60,6 +60,10 @@
   .ppl{margin-top:4px}
   .p{display:grid;grid-template-columns:28px minmax(0,1fr) 96px 50px;gap:6px;align-items:center;margin-top:7px}
   @media(max-width:560px){.p{grid-template-columns:24px minmax(0,1fr) 100px 50px;row-gap:6px}.p [data-p="n"]{grid-column:2/-1}.p [data-p="a"]{grid-column:3}.p .x{grid-column:4}.p{padding-bottom:8px;border-bottom:1px dashed var(--line)}}
+  .tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 18px;padding-bottom:6px}
+  .seg{display:flex;gap:6px;flex:1;min-width:200px}
+  .seg button{flex:1;background:var(--field);color:var(--sub);border:1px solid var(--line);padding:8px 4px;font-size:17px}
+  .seg button.on{background:var(--gold);color:#fff;border-color:var(--gold)}
   .p .n{color:var(--c);font-weight:700;text-align:center}
   .p input{height:52px}
   .mtools{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
@@ -202,6 +206,12 @@ function ageText(a){
 }
 
 
+function tagList(p){
+  const f = p.g === "f";
+  return [p.g ? (f ? "أنثى" : "ذكر") : "",
+          p.s === "sa" ? (f ? "سعودية" : "سعودي") : p.s === "ns" ? (f ? "غير سعودية" : "غير سعودي") : ""].filter(Boolean);
+}
+
 /* ---------- canvas drawing ---------- */
 const FT = '"Amiri","Noto Naskh Arabic",serif';
 const FB = '"Noto Naskh Arabic","Amiri",serif';
@@ -343,7 +353,11 @@ function drawPage(canvas, items, pageNo, total){
         ctx.beginPath(); ctx.arc(ccx, cy+44, 29, 0, Math.PI*2); ctx.fillStyle = c; ctx.fill();
         fit(toAr(it.startNo+i+1), 34, FB, 50, 24); txt(toAr(it.startNo+i+1), ccx, cy+46, "center", t.num);
         const at = ageText(p.a); let aw = 0;
-        if (at){ font(36,FB); aw = ctx.measureText(at).width; txt(at, IL+22, cy+46, "left", t.sub); }
+        const tg = tagList(p).join(" · ");
+        if (at && tg){
+          font(32,FB); aw = ctx.measureText(at).width; txt(at, IL+22, cy+27, "left", t.sub);
+          font(28,FB); aw = Math.max(aw, ctx.measureText(tg).width); txt(tg, IL+22, cy+65, "left", t.sub);
+        } else if (at || tg){ font(at ? 36 : 30, FB); aw = ctx.measureText(at || tg).width; txt(at || tg, IL+22, cy+46, "left", t.sub); }
         const nr = ccx - 29 - 20;
         fit(p.n.trim(), 50, FB, nr - (IL + 22 + aw + 30)); txt(p.n.trim(), nr, cy+46, "right", t.text);
         cy += 88;
@@ -487,13 +501,21 @@ function renderMosques(openIdx){
         r.innerHTML = `<span class="n">${toAr(pi+1)}</span>
           <input data-p="n" placeholder="الاسم" enterkeyhint="next">
           <input data-p="a" placeholder="العمر" inputmode="numeric" enterkeyhint="next">
-          <button type="button" class="x" title="حذف">✕</button>`;
+          <button type="button" class="x" title="حذف">✕</button>
+          <div class="tags">
+            <div class="seg"><button type="button" data-k="g" data-v="m">ذكر</button><button type="button" data-k="g" data-v="f">أنثى</button></div>
+            <div class="seg"><button type="button" data-k="s" data-v="sa">سعودي</button><button type="button" data-k="s" data-v="ns">غير سعودي</button></div>
+          </div>`;
+        const tb = r.querySelectorAll("[data-k]");
+        const mark = () => tb.forEach(b => b.classList.toggle("on", p[b.dataset.k] === b.dataset.v));
+        tb.forEach(b => b.onclick = () => { p[b.dataset.k] = p[b.dataset.k] === b.dataset.v ? "" : b.dataset.v; mark(); changed(); });
+        mark();
         const [ni, ai] = r.querySelectorAll("input");
         ni.value = p.n; ai.value = p.a;
         [ni, ai].forEach(inp => inp.addEventListener("input", () => { p[inp.dataset.p] = inp.value; head(); changed(); }));
         ni.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); ai.focus(); } });
         ai.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); addPerson(); } });
-        const xb = r.querySelector("button");
+        const xb = r.querySelector(".x");
         xb.addEventListener("pointerdown", e => e.preventDefault());
         xb.addEventListener("mousedown", e => e.preventDefault());
         xb.onclick = () => { m.people.splice(pi,1); if (!m.people.length) m.people.push({n:"",a:""}); drawPeople(); head(); changed(); };
@@ -606,7 +628,8 @@ function waText(){
     L.push(d + " " + b(m.name.trim() + (m.city.trim() ? " - " + m.city.trim() : "")) + " " + d);
     m.people.filter(p => p.n.trim()).forEach((p, i) => {
       const a = ageText(p.a);
-      L.push(toAr(i+1) + "- " + p.n.trim() + (a ? " (" + a + ")" : ""));
+      const info = [a, ...tagList(p)].filter(Boolean).join("، ");
+      L.push(toAr(i+1) + "- " + p.n.trim() + (info ? " (" + info + ")" : ""));
     });
     if (m.cem.trim()) L.push("مكان الدفن: " + m.cem.trim());
     L.push("٠٠٠٠");
